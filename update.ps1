@@ -7,7 +7,13 @@ $PSNativeCommandUseErrorActionPreference = $true
 
 Write-Host -ForegroundColor Blue "Detecting game version number..."
 
-$launcherSettingsPath = "C:\Program Files (x86)\Steam\steamapps\common\Cities Skylines II\Launcher\launcher-settings.json"
+# The modding toolchain exports the game folder; fall back to Steam's default Windows location.
+$gamePath = $env:CSII_INSTALLATIONPATH
+if (-not $gamePath) {
+    $gamePath = "C:\Program Files (x86)\Steam\steamapps\common\Cities Skylines II"
+}
+
+$launcherSettingsPath = Join-Path $gamePath "Launcher\launcher-settings.json"
 if (-not (Test-Path -Path $launcherSettingsPath)) {
     Write-Host "Launcher settings file not found ($launcherSettingsPath)."
     exit 1
@@ -40,7 +46,7 @@ dotnet new csiimod --name StockMod --output dotnet --IncludeSetting
 
 Write-Host -ForegroundColor Blue "Deploying UI mod..."
 
-npm x create-csii-ui-mod
+npm exec -- create-csii-ui-mod --name=StockMod --author=AuthorName
 
 if (-not $?) {
     exit 1
@@ -48,6 +54,12 @@ if (-not $?) {
 
 Rename-Item -Force "StockMod" "ui"
 Remove-Item -Recurse -Force "ui/node_modules"
+
+# On Linux the toolchain's files carry the executable bit, which a Windows checkout never records.
+# Line endings need nothing here: .gitattributes stores them as LF.
+if ([Environment]::OSVersion.Platform -eq "Unix") {
+    chmod -R a-x+X dotnet ui
+}
 
 # Ask the user to confirm changes
 
